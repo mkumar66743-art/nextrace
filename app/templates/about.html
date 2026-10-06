@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}About &amp; Disclosure{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>About &amp; Disclosure</span>{% endblock %}
+{% block content %}
+<section class="about-page">
+  <h1>What NexTrace is — and isn't</h1>
+
+  <div class="panel">
+    <h2>This is a historical-data analytics tool</h2>
+    <p>NexTrace projects 2026 crime-type case counts for India's 19 NCRB-designated metropolitan cities,
+    using a model trained on real National Crime Records Bureau (NCRB) statistics. It is built for
+    awareness, research, and policy interest. It is an independent project, not an official output of
+    NCRB, any State Police department, or the Government of India.</p>
+    <p><strong>This is not a safety or emergency app.</strong> It does not know about any specific street,
+    building, or real-time incident. For a real emergency in Bengaluru, use the official
+    <strong>Suraksha</strong> app (Bengaluru City Police) or dial <strong>112</strong>. For crowdsourced,
+    street-level safety perception, see apps like Safetipin. NexTrace does none of that — it reports
+    citywide annual statistical trends only.</p>
+    <p class="muted-sm">For exact data sources, modeling approach, and known limitations, see the full
+    <a href="{{ url_for('methodology') }}">Methodology</a> page.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Accounts</h2>
+    <p>An account is optional and only adds a personal dashboard (saved cities + update notices) —
+    every analytics feature works fully without logging in. This project has no outbound email
+    infrastructure, so there is currently no password-reset flow and no email-verification step;
+    choose a password you'll remember.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Usage so far</h2>
+    <p class="muted-sm">{{ usage.total_page_views }} page views, {{ usage.total_predictions }} predictions run.</p>
+    {% if usage.predictions_by_city %}
+    <ul class="usage-list">
+      {% for city, count in usage.predictions_by_city.items() %}
+      <li><span>{{ city }}</span><span>{{ count }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+
+  <p class="muted-sm">© {{ current_year }} NexTrace — a personal analytics project, not an official
+  government or police product.</p>
+</section>
+{% endblock %}

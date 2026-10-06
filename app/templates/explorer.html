@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Data Explorer{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>Data Explorer</span>{% endblock %}
+{% block content %}
+<section class="explorer-page">
+  <h1>Data Explorer — all 19 cities</h1>
+  <p class="muted-sm">Every NCRB metro city's 2026 projection, ranked by total predicted cases. Figures are
+  generated the same way as the single-city projection on the <a href="{{ url_for('index') }}">Home</a> page.</p>
+
+  <div class="panel" id="categories">
+    <h2 style="margin-top:0;">Browse by crime category</h2>
+    <p class="muted-sm">See one category ranked across all 19 cities instead of one city's full breakdown.</p>
+    <div class="category-picker">
+      {% for head in crime_heads %}
+      <a href="{{ url_for('category_detail', crime_head=head) }}">{{ head }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0;">All 19 cities — Safety Score comparison</h2>
+    <canvas id="explorerScoreChart" height="420"></canvas>
+  </div>
+  <script id="explorer-score-data" type="application/json">{{ rows|tojson }}</script>
+
+  <div class="panel">
+    <div class="explorer-toolbar">
+      <h2 style="margin:0; border:none; padding:0;">Ranked projections</h2>
+      <a class="btn-secondary" href="{{ url_for('explorer_csv') }}">⭳ Download CSV</a>
+    </div>
+    <div class="field" style="max-width:320px; margin-top:12px;">
+      <label for="explorer-search">Search by city or state</label>
+      <input type="text" id="explorer-search" placeholder="e.g. Pune, Maharashtra…" autocomplete="off">
+    </div>
+    <p class="muted-sm" id="explorer-empty" hidden>No cities match that search.</p>
+    <table class="explorer-table" id="explorer-table">
+      <thead>
+        <tr>
+          <th scope="col" class="sortable" data-sort="rank" data-type="num">Rank <span class="sort-arrow"></span></th>
+          <th scope="col" class="sortable" data-sort="city" data-type="text">City <span class="sort-arrow"></span></th>
+          <th scope="col" class="sortable" data-sort="score" data-type="num">Safety Score <span class="sort-arrow"></span></th>
+          <th scope="col" class="sortable" data-sort="population" data-type="num">Projected population (lakhs) <span class="sort-arrow"></span></th>
+          <th scope="col" class="sortable" data-sort="cases" data-type="num">Total predicted cases (2026) <span class="sort-arrow"></span></th>
+          <th scope="col" class="sortable" data-sort="rate" data-type="num">Overall rate (per lakh) <span class="sort-arrow"></span></th>
+          <th scope="col">Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr data-city="{{ row.city|lower }}" data-state="{{ row.state|default('')|lower }}"
+            data-rank="{{ row.rank }}" data-score="{{ row.safety.score }}"
+            data-population="{{ row.projected_population_lakhs }}" data-cases="{{ row.total_predicted_cases }}"
+            data-rate="{{ row.overall_rate_per_lakh }}">
+          <td><span class="rank-badge {{ 'rank-1' if row.rank == 1 else '' }}">{{ row.rank }}</span></td>
+          <td>{{ row.city }}</td>
+          <td><span class="grade-badge" style="background:{{ row.safety.color }}; width:28px; height:28px; font-size:0.85rem;">{{ row.safety.grade }}</span> <span class="muted-sm">{{ row.safety.score }}/100</span></td>
+          <td class="num">{{ "%.2f"|format(row.projected_population_lakhs) }}</td>
+          <td class="num">{{ "{:,.0f}".format(row.total_predicted_cases) }}</td>
+          <td class="num">{{ "%.2f"|format(row.overall_rate_per_lakh) }}</td>
+          <td><a class="btn-secondary" style="padding:4px 10px; font-size:0.8rem;" href="{{ url_for('city_detail', city=row.city) }}">View &rarr;</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="disclosure-banner">
+    Figures above are statistical projections from real NCRB historical data (2022–2024), not live crime
+    counts. See the full <a href="{{ url_for('methodology') }}">Methodology</a> for data sources and limitations.
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/explorer-table.js') }}"></script>
+<script src="{{ url_for('static', filename='js/explorer-score-chart.js') }}"></script>
+{% endblock %}

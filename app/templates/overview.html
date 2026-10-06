@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}State &amp; National Overview{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>State &amp; National Overview</span>{% endblock %}
+{% block content %}
+<section class="overview-page">
+  <h1>State &amp; National Overview</h1>
+  <p class="muted-sm">An administrative rollup of all 19 tracked NCRB metros, grouped by state — for state and
+  national-level review, not a single city's report. Every figure here is a real sum or average of the same
+  per-city numbers shown throughout the rest of the site; nothing new is modeled at this level.</p>
+
+  <div class="card-row">
+    <div class="panel stat-card">
+      <span class="stat-label">Tracked population</span>
+      <span class="stat-value">{{ "{:,.0f}".format(national.total_population_lakhs) }}L</span>
+      <span class="stat-unit">across {{ states|length }} states, 19 metros</span>
+    </div>
+    <div class="panel stat-card">
+      <span class="stat-label">Total projected cases (2026)</span>
+      <span class="stat-value">{{ "{:,.0f}".format(national.total_cases) }}</span>
+      <span class="stat-unit">sum across all tracked cities</span>
+    </div>
+    <div class="panel stat-card">
+      <span class="stat-label">National trend, 2022→2024</span>
+      {% if national_trend %}
+      <span class="stat-value" style="font-size:1.6rem;">
+        {% if national_trend.direction == 'down' %}↓{% elif national_trend.direction == 'up' %}↑{% else %}→{% endif %}
+        {{ national_trend.pct_abs }}%
+      </span>
+      <span class="stat-unit">{{ "fewer" if national_trend.direction == 'down' else "more" }} cases reported (real NCRB data)</span>
+      {% else %}
+      <span class="stat-value">—</span>
+      <span class="stat-unit">insufficient history</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <h2>National category mix (2026 projected)</h2>
+      <canvas id="nationalCategoryChart" height="260"></canvas>
+    </div>
+    <div class="panel">
+      <h2>National reported totals, 2022–2024 (real NCRB data)</h2>
+      <canvas id="nationalHistoryChart" height="260"></canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>State comparison — Safety Score</h2>
+    <p class="muted-sm">A state's score is the population-weighted average of its tracked cities' individual
+    Safety Scores — a state's larger cities count for more than its smaller ones. <a href="{{ url_for('methodology') }}#safety-score">How the score works →</a></p>
+    <canvas id="stateScoreChart" height="{{ 60 + states|length * 32 }}"></canvas>
+  </div>
+
+  <div class="panel">
+    <h2>States, ranked by average Safety Score</h2>
+    <p class="muted-sm">States with only one tracked city inherit that city's score directly.</p>
+    <div class="state-grid">
+      {% for s in states %}
+      <details class="state-card">
+        <summary>
+          <span class="rank-badge {{ 'rank-1' if s.rank == 1 else '' }}">{{ s.rank }}</span>
+          <span class="grade-badge" style="background:{{ s.color }};">{{ s.grade }}</span>
+          <span class="state-card-name">
+            <strong>{{ s.state }}</strong>
+            <span class="muted-sm">{{ s.city_count }} tracked {{ "city" if s.city_count == 1 else "cities" }} · avg {{ s.score }}/100</span>
+          </span>
+          <span class="state-card-stats">
+            <span>{{ "{:,.0f}".format(s.total_population_lakhs) }}L pop.</span>
+            <span>{{ "{:,.0f}".format(s.total_cases) }} cases</span>
+          </span>
+        </summary>
+        <div class="state-card-cities">
+          {% for c in s.cities %}
+          <a class="similar-city-card" href="{{ url_for('city_detail', city=c.city) }}">
+            <span class="grade-badge" style="background:{{ c.color }};">{{ c.grade }}</span>
+            <span><strong>{{ c.city }}</strong><span class="muted-sm">{{ c.score }}/100</span></span>
+          </a>
+          {% endfor %}
+        </div>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="disclosure-banner">
+    These rollups sum or average the same 2026 projections and real 2022–2024 NCRB totals shown per-city
+    throughout the rest of the site — states or regions with no tracked NCRB metro are not represented here.
+    <a href="{{ url_for('methodology') }}">Read the full methodology →</a>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script id="overview-data" type="application/json">
+{
+  "categoryBreakdown": {{ national.category_breakdown|tojson }},
+  "history": {{ national.history|tojson }},
+  "states": {{ states|tojson }}
+}
+</script>
+<script src="{{ url_for('static', filename='js/overview-charts.js') }}"></script>
+{% endblock %}

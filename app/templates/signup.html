@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>Sign up</span>{% endblock %}
+{% block content %}
+<section class="auth-layout">
+  <div class="auth-side">
+    <span class="auth-side-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+    </span>
+    <h1>Build your dashboard</h1>
+    <p class="auth-side-sub">A free account adds a personal layer on top of everything NexTrace already does.</p>
+    <ul class="auth-side-list">
+      <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Save any city to your dashboard</li>
+      <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Real-event notifications — never simulated</li>
+      <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Optional — every map, report, and comparison tool already works without logging in</li>
+    </ul>
+  </div>
+
+  <div class="auth-main">
+    {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <div class="panel auth-form">
+      <h2 style="border:none; padding:0; margin:0 0 18px;">Create an account</h2>
+      <form method="POST" action="{{ url_for('signup') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" required autocomplete="email" autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Password <span class="field-hint">(8–128 characters)</span></label>
+          <input type="password" id="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%; justify-content:center;">Create account</button>
+      </form>
+      <p class="muted-sm" style="margin-top:16px; text-align:center;">Already have an account? <a href="{{ url_for('login') }}">Log in</a></p>
+    </div>
+
+    <div class="disclosure-banner">
+      There is no password-reset flow yet — this project has no outbound email set up. Choose a
+      password you'll remember; account recovery isn't available in this version.
+    </div>
+  </div>
+</section>
+{% endblock %}

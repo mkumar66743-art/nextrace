@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Methodology{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>Methodology</span>{% endblock %}
+{% block content %}
+<section class="methodology-page">
+  <h1>Methodology &amp; Data Sources</h1>
+  <p class="muted-sm">How NexTrace turns real NCRB statistics into a 2026 city-level projection, and
+  exactly where each number comes from.</p>
+
+  <div class="doc-layout">
+    <aside class="panel toc" aria-label="Table of contents">
+      <h2 style="font-size:0.95rem;">On this page</h2>
+      <nav>
+        <ul>
+          <li><a href="#data-sources">1. Data sources</a></li>
+          <li><a href="#modeling">2. Modeling approach</a></li>
+          <li><a href="#safety-score">3. Safety Score</a></li>
+          <li><a href="#limitations">4. Limitations &amp; known issues</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <div>
+      <div class="panel doc-section" id="data-sources">
+        <span class="doc-badge">Section 1</span>
+        <h2>Data sources</h2>
+        <ul class="source-list">
+          <li><strong>City-wise total cognizable crimes (2022–2024) and 2011 Census population</strong> —
+            NCRB "Crime in India 2024" report, Table 1B.1, via Government of India open data
+            (data.opencity.in mirror of ncrb.gov.in).</li>
+          <li><strong>National crime-head-wise case counts (2022–2024)</strong> — NCRB "Crime in India 2024"
+            report, Table 1.2, same source. City-level crime-type splits are estimated by applying this real
+            national mix to each city's real total — NCRB does not publish a clean city × crime-type open
+            dataset, so this is a modeled estimate, not an independently measured per-city figure.</li>
+          <li><strong>Population growth assumption</strong> — India's urban population annual growth rate
+            (~2.26%), World Bank / UN World Urbanization Prospects, applied uniformly to every city's 2011
+            Census population to project to 2026. This is a national average, not a city-specific empirical
+            rate (no consistent same-boundary-definition population time series exists per city).</li>
+        </ul>
+        <p class="muted-sm">NCRB publishes annually with roughly a 1.5–2 year lag — there is no live or
+        real-time public crime data source for India. This tool refreshes only when NCRB publishes its next
+        report.</p>
+      </div>
+
+      <div class="panel doc-section" id="modeling">
+        <span class="doc-badge">Section 2</span>
+        <h2>Projection approach</h2>
+        <ul class="source-list">
+          <li>The 2026 figures are produced by a statistical model trained on the real city/year/crime-type
+            panel described in Section 1, validated against data the model did not see during training
+            before being used to generate projections.</li>
+          <li>Inputs to the model: target year, city, projected population (lakhs), and crime-head category.
+            Output: a predicted case rate per lakh population, converted to absolute cases using the
+            projected population.</li>
+          <li>This page intentionally does not name the specific algorithm or publish its accuracy score —
+            those are implementation details that can change without affecting what the tool is for. What's
+            fixed is the input data (Section 1) and the validation discipline (test on unseen data before
+            serving).</li>
+        </ul>
+      </div>
+
+      <div class="panel doc-section" id="safety-score">
+        <span class="doc-badge">Section 3</span>
+        <h2>Safety Score</h2>
+        <ul class="source-list">
+          <li>Each city's 2026 projection reduces to one number: total predicted cases divided by projected
+            population, giving a rate per lakh residents.</li>
+          <li>The Safety Score rescales that rate to 0–100 <strong>relative to the other 18 cities in this
+            set only</strong>: the city with the lowest rate scores 100, the city with the highest rate scores
+            near 0, and every other city falls linearly in between. It is a ranking tool, not an independent
+            safety measurement — a score of 60 does not mean "60% safe" in any absolute sense.</li>
+          <li>The letter grade is a direct band on that score: A ≥ 90, B ≥ 75, C ≥ 60, D ≥ 40, F below that —
+            chosen only to make the ranking scannable, not because these thresholds carry any external meaning.</li>
+          <li>The trend arrow shown alongside a city's score is not derived from the score or the projection at
+            all — it's the real, measured year-over-year change in NCRB-reported cases from 2022 to 2024.</li>
+        </ul>
+      </div>
+
+      <div class="panel doc-section" id="limitations">
+        <span class="doc-badge">Section 4</span>
+        <h2>Limitations &amp; known issues</h2>
+        <ul class="source-list">
+          <li id="no-incident-data">Predictions are citywide annual aggregates — never street-level, neighborhood-level, or
+            real-time. This isn't a design choice: neither NCRB nor any Indian open-data portal publishes individual
+            incident records with exact locations or times of occurrence for these cities, unlike some other countries'
+            police open-data portals. Any map or product claiming to show you "where and when" a specific crime
+            happened in India, at this scale, is not sourced from public government data.</li>
+          <li>City-level crime-type splits are modeled from the real national mix, not independently
+            measured per city — treat the category breakdown as indicative, not a measured fact.</li>
+          <li>Population growth is a single national rate applied to every city uniformly — it does not
+            capture city-specific migration, boundary changes, or local growth variance.</li>
+          <li>No demographic bias-mitigation pipeline is implemented. A 2026 research paper on AI-based
+            criminal activity prediction that informed this project's model quality bar uses one (on
+            US incident-level data with protected-attribute fields) — that pipeline doesn't apply here
+            because no protected-attribute data exists at this city-aggregate granularity. This is stated
+            plainly rather than left unaddressed.</li>
+          <li>The optional pin code on the search form resolves a city from the pin code's first 3 digits
+            against each tracked city's known postal prefix (e.g. 560 → Bengaluru) — a real but approximate
+            mapping, not an exhaustive PIN database. It identifies the city, never a locality within it, and
+            a pin code outside all 19 tracked cities' prefixes is rejected rather than guessed at.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Compare Cities{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>Compare Cities</span>{% endblock %}
+{% block content %}
+<section class="compare-page">
+  <h1>Compare cities</h1>
+  <p class="muted-sm">Pick 2–4 cities to compare their Safety Score, category-by-category breakdown, and real
+  2022–2024 reported trend side by side.</p>
+
+  <div class="panel">
+    <form method="GET" action="{{ url_for('compare') }}" id="compare-form">
+      <div class="compare-picker">
+        {% for city in cities %}
+        <label class="compare-check">
+          <input type="checkbox" name="city" value="{{ city }}" {% if city in selected %}checked{% endif %}>
+          {{ city }}
+        </label>
+        {% endfor %}
+      </div>
+      <p class="muted-sm" style="margin-top:10px;">Up to 4 cities.</p>
+      <button type="submit" class="btn-primary" style="margin-top:6px; width:auto;">Compare selected cities</button>
+    </form>
+  </div>
+
+  {% if truncated %}
+  <div class="alert alert-error" role="alert">You selected more than 4 cities — showing the first 4 only ({{ truncated }} dropped).</div>
+  {% endif %}
+
+  {% if rows|length < 2 %}
+  <div class="alert alert-error" role="alert">Select at least 2 cities above to compare.</div>
+  {% else %}
+  <div class="panel">
+    <h2>Safety Score</h2>
+    <p class="muted-sm">Relative to all 19 NCRB metros — not just the cities selected here. <a href="{{ url_for('methodology') }}#safety-score">How it's calculated →</a></p>
+    <canvas id="compareScoreChart" height="{{ 60 + rows|length * 50 }}"></canvas>
+  </div>
+
+  <div class="panel">
+    <h2>Category-by-category comparison</h2>
+    <p class="muted-sm">2026 projected cases per category, grouped by city.</p>
+    <canvas id="compareCategoryChart" height="320"></canvas>
+  </div>
+
+  <div class="panel">
+    <h2>Real reported totals, 2022–2024</h2>
+    <canvas id="compareHistoryChart" height="220"></canvas>
+  </div>
+
+  <div class="panel">
+    <h2>2026 projection summary</h2>
+    <table>
+      <thead><tr><th scope="col">City</th><th scope="col">Safety Score</th><th scope="col">Projected population (lakhs)</th><th scope="col">Total predicted cases (2026)</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.city }}</td>
+          <td><span class="grade-badge" style="background:{{ row.safety.color }}; width:28px; height:28px; font-size:0.85rem;">{{ row.safety.grade }}</span> <span class="muted-sm">{{ row.safety.score }}/100</span></td>
+          <td class="num">{{ "%.2f"|format(row.projected_population_lakhs) }}</td>
+          <td class="num">{{ "{:,.0f}".format(row.total_predicted_cases) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+{% if rows|length >= 2 %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script id="compare-data" type="application/json">{{ rows|tojson }}</script>
+<script id="compare-categories" type="application/json">{{ crime_heads|tojson }}</script>
+<script>
+(function () {
+  const rows = JSON.parse(document.getElementById("compare-data").textContent);
+  const crimeHeads = JSON.parse(document.getElementById("compare-categories").textContent);
+  const palette = ["#163a73", "#c96a1f", "#0f9d58", "#8a4500"];
+  const gridColor = "rgba(22,35,47,0.08)";
+  const tickColor = "#51616f";
+
+  // ---- Safety Score comparison ----
+  new Chart(document.getElementById("compareScoreChart"), {
+    type: "bar",
+    data: {
+      labels: rows.map((r) => `${r.city} (${r.safety.grade})`),
+      datasets: [{
+        data: rows.map((r) => r.safety.score),
+        backgroundColor: rows.map((r) => r.safety.color),
+        borderRadius: 4,
+      }],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: tickColor } },
+        y: { grid: { display: false }, ticks: { color: "#16232f", font: { weight: "600" } } },
+      },
+    },
+  });
+
+  // ---- Category-by-category grouped comparison ----
+  new Chart(document.getElementById("compareCategoryChart"), {
+    type: "bar",
+    data: {
+      labels: crimeHeads,
+      datasets: rows.map((row, i) => ({
+        label: row.city,
+        data: crimeHeads.map((head) => {
+          const entry = row.crime_breakdown.find((b) => b.crime_head === head);
+          return entry ? entry.predicted_cases : 0;
+        }),
+        backgroundColor: palette[i % palette.length],
+        borderRadius: 3,
+      })),
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: "bottom", labels: { color: tickColor } } },
+      scales: {
+        x: { ticks: { color: "#16232f", maxRotation: 45, minRotation: 45 }, grid: { display: false } },
+        y: { grid: { color: gridColor }, ticks: { color: tickColor }, beginAtZero: true },
+      },
+    },
+  });
+
+  // ---- Real historical trend comparison ----
+  const years = Array.from(new Set(rows.flatMap((r) => r.history.map((h) => h.year)))).sort();
+  new Chart(document.getElementById("compareHistoryChart"), {
+    type: "line",
+    data: {
+      labels: years.map(String),
+      datasets: rows.map((row, i) => ({
+        label: row.city,
+        data: years.map((y) => {
+          const point = row.history.find((h) => h.year === y);
+          return point ? point.cases : null;
+        }),
+        borderColor: palette[i % palette.length],
+        backgroundColor: palette[i % palette.length],
+        borderWidth: 2,
+        pointRadius: 4,
+        tension: 0.15,
+        fill: false,
+      })),
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: "bottom", labels: { color: tickColor } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: "#16232f" } },
+        y: { grid: { color: gridColor }, ticks: { color: tickColor }, beginAtZero: true },
+      },
+    },
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

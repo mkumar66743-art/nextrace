@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>Notifications</span>{% endblock %}
+{% block content %}
+<section class="notifications-page">
+  <h1>Notifications</h1>
+  <p class="muted-sm">Real events only: a welcome note, save confirmations, and a note when a saved city's
+  projection is regenerated with newer data. Nothing simulated.</p>
+
+  <div class="panel">
+    {% if notifications %}
+    <ul class="notification-list">
+      {% for n in notifications %}
+      <li class="notification-item {{ 'is-unread' if not n.is_read else '' }}">
+        <span class="notification-icon notification-icon-{{ n.type }}">
+          {% if n.type == 'welcome' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          {% elif n.type == 'save_confirmation' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          {% else %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          {% endif %}
+        </span>
+        <div class="notification-body">
+          <span class="notification-type">{{ n.type.replace('_', ' ') }}</span>
+          <div>{{ n.message }}</div>
+        </div>
+        <span class="notification-time">{{ n.created_at.strftime('%d %b %Y, %H:%M') }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state">
+      <span class="error-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      </span>
+      <p class="muted-sm">No notifications yet. Save a city to your dashboard from its report page and you'll see a
+      confirmation here — and a note later if its real data updates.</p>
+      <a class="btn-secondary" href="{{ url_for('index') }}">Find a city to save →</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const token = document.querySelector('meta[name="csrf-token"]');
+  if (!token) return;
+  fetch("{{ url_for('mark_notifications_read') }}", {
+    method: "POST",
+    headers: { "X-CSRFToken": token.content },
+  }).catch(() => {});
+})();
+</script>
+{% endblock %}

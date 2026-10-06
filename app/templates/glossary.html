@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Crime Category Glossary{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>Glossary</span>{% endblock %}
+{% block content %}
+<section class="glossary-page">
+  <h1>What do these categories mean?</h1>
+  <p class="muted-sm">NCRB reports crime using specific legal categories under the Indian Penal Code (IPC) / Bharatiya
+  Nyaya Sanhita (BNS). Plain-language explanations below — not legal advice, just enough context to read the numbers
+  correctly.</p>
+
+  <div class="panel">
+    <dl class="glossary-list">
+      {% for head in crime_heads %}
+      <dt>{{ head }}</dt>
+      <dd>{{ definitions[head] }}</dd>
+      {% endfor %}
+    </dl>
+  </div>
+
+  <div class="disclosure-banner">
+    These are general, plain-language explanations of legal categories, not legal advice. For how each category is
+    computed for this tool specifically (which real NCRB table rows map to which category), see the full
+    <a href="{{ url_for('methodology') }}">Methodology</a>.
+  </div>
+</section>
+{% endblock %}

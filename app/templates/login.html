@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>Log in</span>{% endblock %}
+{% block content %}
+<section class="auth-layout">
+  <div class="auth-side">
+    <span class="auth-side-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    </span>
+    <h1>Welcome back</h1>
+    <p class="auth-side-sub">Log in to pick up where you left off.</p>
+    <ul class="auth-side-list">
+      <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Your saved cities, in one dashboard</li>
+      <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> A note when their real data updates</li>
+      <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Every analytics feature stays free without one too</li>
+    </ul>
+  </div>
+
+  <div class="auth-main">
+    {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <div class="panel auth-form">
+      <h2 style="border:none; padding:0; margin:0 0 18px;">Log in</h2>
+      <form method="POST" action="{{ url_for('login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" required autocomplete="email" autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%; justify-content:center;">Log in</button>
+      </form>
+      <p class="muted-sm" style="margin-top:16px; text-align:center;">No account yet? <a href="{{ url_for('signup') }}">Sign up</a></p>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,289 @@
+{% extends "base.html" %}
+{% block title %}{{ result.city }} — Projection{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>{{ result.city }} projection</span>{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('index') }}">
+  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+  Analyze another city
+</a>
+
+<div class="report-layout">
+  <aside class="report-sidebar">
+    <div class="panel report-sidebar-score">
+      <div class="safety-gauge" style="--score: {{ safety.score }}; --grade-color: {{ safety.color }};">
+        <div class="safety-gauge-inner">
+          <span class="safety-gauge-score">{{ safety.score }}</span>
+          <span class="safety-gauge-max">/100</span>
+        </div>
+      </div>
+      <h1>{{ result.city }}</h1>
+      <p class="report-sidebar-sub">{{ state }} · {{ result.target_year }} projection</p>
+      <div class="report-sidebar-grade"><span class="grade-badge" style="background:{{ safety.color }};">{{ safety.grade }}</span> Safety Score</div>
+      <p class="safety-caveat">Relative to these 19 NCRB metros only — not absolute or real-time.
+      <a href="{{ url_for('methodology') }}">How it's calculated →</a></p>
+      {% if trend %}
+      <span class="trend-pill trend-{{ trend.direction }}">
+        {% if trend.direction == 'down' %}↓{% elif trend.direction == 'up' %}↑{% else %}→{% endif %}
+        {% if trend.direction == 'flat' %}No change{% else %}{{ trend.pct_abs }}% {{ "fewer" if trend.direction == 'down' else "more" }}{% endif %}
+        · {{ trend.from_year }}→{{ trend.to_year }}
+      </span>
+      {% endif %}
+    </div>
+
+    <div class="panel report-sidebar-stats">
+      <div><span class="stat-label">Population</span><strong>{{ "%.1f"|format(result.projected_population_lakhs) }}L</strong></div>
+      <div><span class="stat-label">Cases</span><strong>{{ "{:,.0f}".format(result.total_predicted_cases) }}</strong></div>
+      <div><span class="stat-label">Rank</span><strong>#{{ rank }}/{{ total_cities }}</strong></div>
+    </div>
+
+    {% if current_user.is_authenticated %}
+    <form class="save-city-form" method="POST"
+          action="{{ url_for('unsave_city', city=result.city) if is_saved else url_for('save_city', city=result.city) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn-secondary report-sidebar-btn">{{ "★ Saved — remove" if is_saved else "☆ Save to dashboard" }}</button>
+    </form>
+    {% else %}
+    <p class="muted-sm"><a href="{{ url_for('login') }}">Log in</a> or <a href="{{ url_for('signup') }}">sign up</a> to save {{ result.city }}.</p>
+    {% endif %}
+
+    <div class="report-sidebar-actions">
+      <button type="button" class="btn-secondary report-sidebar-btn" id="share-btn">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        <span id="share-btn-label">Share</span>
+      </button>
+      <button type="button" class="btn-secondary report-sidebar-btn" id="print-btn">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Print / PDF
+      </button>
+    </div>
+
+    <nav class="report-sidebar-nav" aria-label="Report sections">
+      <a href="#summary" class="section-link is-active" data-section="summary">Summary</a>
+      <a href="#breakdown" class="section-link" data-section="breakdown">Category breakdown</a>
+      <a href="#trends" class="section-link" data-section="trends">Historical trends</a>
+      <a href="#map" class="section-link" data-section="map">Map &amp; region</a>
+      <a href="#compare" class="section-link" data-section="compare">Compare cities</a>
+      <a href="#similar" class="section-link" data-section="similar">Similar cities</a>
+      <a href="#faq" class="section-link" data-section="faq">Common questions</a>
+    </nav>
+  </aside>
+
+  <main class="report-main">
+    <section id="summary" class="report-section">
+      <h2 class="report-section-title">Summary</h2>
+      <div class="panel plain-summary">
+        <p>
+          <strong>{{ result.city }}</strong> is projected to report about
+          <strong>{{ "{:,.0f}".format(result.total_predicted_cases) }} cases</strong> in {{ result.target_year }} —
+          roughly <strong>{{ summary.overall_rate }} per lakh residents</strong>, which is
+          <strong>{{ summary.diff_pct_abs }}% {{ summary.relative_word }}</strong> the 19-city average of {{ summary.avg_rate }} per lakh.
+          That ranks {{ result.city }} <strong>#{{ summary.rank }} of {{ summary.total_cities }}</strong> cities by total volume.
+          The most common category here is <strong>{{ summary.top_category }}</strong> (about {{ summary.top_share_pct }}% of all
+          cases); the least common is <strong>{{ summary.bottom_category }}</strong>.
+          <a href="{{ url_for('glossary') }}">What do these categories mean? →</a>
+        </p>
+      </div>
+      <div class="card-row">
+        <div class="panel stat-card">
+          <span class="stat-icon stat-icon-population"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <span class="stat-label">Projected population</span>
+          <span class="stat-value count-up" data-target="{{ result.projected_population_lakhs }}">0</span>
+          <span class="stat-unit">lakhs</span>
+        </div>
+        <div class="panel stat-card">
+          <span class="stat-icon stat-icon-cases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span>
+          <span class="stat-label">Total projected cases</span>
+          <span class="stat-value count-up" data-target="{{ result.total_predicted_cases }}">0</span>
+          <span class="stat-unit">across 10 categories</span>
+        </div>
+        <div class="panel stat-card">
+          <span class="stat-icon stat-icon-rank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.5 13.5 17 22l-5-3-5 3 1.5-8.5"/></svg></span>
+          <span class="stat-label">Relative rank</span>
+          <span class="stat-value count-up" data-target="{{ rank }}">0</span>
+          <span class="stat-unit">of {{ total_cities }} cities, by projected volume</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="breakdown" class="report-section">
+      <h2 class="report-section-title">Category breakdown</h2>
+      <div class="grid-2">
+        <div class="panel">
+          <h3>Projected cases by crime category</h3>
+          <canvas id="barChart" height="280"></canvas>
+        </div>
+        <div class="panel">
+          <h3>Proportional distribution</h3>
+          <canvas id="doughnutChart" height="280"></canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Full breakdown</h3>
+        <p class="muted-sm">Click a category to see what it means and its real 2022–2024 trend for {{ result.city }}.</p>
+        <table class="data-table">
+          <thead><tr><th>Crime category</th><th>Predicted cases</th><th>Predicted rate (per lakh)</th></tr></thead>
+          <tbody>
+            {% for row in result.crime_breakdown %}
+            <tr class="breakdown-row" data-category="{{ row.crime_head }}">
+              <td>
+                <details class="category-details">
+                  <summary>{{ row.crime_head }}</summary>
+                  <p class="muted-sm">{{ definitions[row.crime_head] }}</p>
+                  {% set cat_hist = category_history.get(row.crime_head, []) %}
+                  {% if cat_hist %}
+                  <p class="muted-sm">2022–2024 reported: {% for h in cat_hist %}{{ h.year }}: {{ "{:,.0f}".format(h.cases) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+                  {% endif %}
+                </details>
+              </td>
+              <td class="num">{{ "{:,.0f}".format(row.predicted_cases) }}</td>
+              <td class="num">{{ row.predicted_rate_per_lakh }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="trends" class="report-section">
+      <h2 class="report-section-title">Historical trends</h2>
+      <div class="panel">
+        <h3>{{ result.city }}, 2022–2024 — real NCRB totals</h3>
+        <p class="muted-sm">Measured case counts reported by NCRB — not a projection. Pick a category to see its own
+        trend instead of the citywide total.</p>
+        <div class="field" style="max-width:360px;">
+          <label for="trend-category">Category</label>
+          <select id="trend-category">
+            <option value="__all__">All categories (total)</option>
+            {% for row in result.crime_breakdown %}
+            <option value="{{ row.crime_head }}">{{ row.crime_head }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <canvas id="historyChart" height="220"></canvas>
+      </div>
+    </section>
+
+    <section id="map" class="report-section">
+      <h2 class="report-section-title">Map &amp; region</h2>
+      <div class="panel">
+        <h3>All 19 cities — projected volume</h3>
+        <p class="muted-sm">{{ result.city }} is highlighted. Marker size and color reflect projected total cases relative to the other cities.
+        Filter by region to compare {{ result.city }} against its own zone instead of the whole country.</p>
+        <div class="region-filter" role="group" aria-label="Filter map by region">
+          <button type="button" class="region-btn is-active" data-zone="All">All India</button>
+          {% for zone in zones %}
+          <button type="button" class="region-btn" data-zone="{{ zone }}">{{ zone }}</button>
+          {% endfor %}
+        </div>
+        <div id="map" class="map-container"></div>
+        <div class="map-legend">
+          <span><span class="swatch" style="background:#1457c9"></span>Lower projected volume</span>
+          <span><span class="swatch" style="background:#c96a1f"></span>Higher projected volume</span>
+          <span><span class="swatch marker-hotspot" style="background:#b3261e"></span>Pulsing = elevated risk (D/F)</span>
+          <span>Marker size also scales with projected volume</span>
+        </div>
+        <p class="map-fallback" id="map-fallback">The map could not load tiles (no network reachable from this browser).
+          All 19 cities are still listed in the <a href="{{ url_for('explorer') }}">Data Explorer</a>.</p>
+      </div>
+    </section>
+
+    <section id="compare" class="report-section">
+      <h2 class="report-section-title">Compare cities</h2>
+      <div class="panel">
+        <h3>Quick compare</h3>
+        <p class="muted-sm">See another city's numbers instantly, without leaving this page.</p>
+        <div class="field" style="max-width:360px;">
+          <label for="compare-widget-city">Compare {{ result.city }} with</label>
+          <select id="compare-widget-city">
+            <option value="">Choose a city…</option>
+            {% for c in other_cities %}
+            <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div id="compare-widget-result" aria-live="polite"></div>
+        <p class="muted-sm">Want more than 2 cities, or historical trends side by side?
+        <a href="{{ url_for('compare') }}?city={{ result.city }}">Open the full Compare Cities tool →</a></p>
+      </div>
+    </section>
+
+    <section id="similar" class="report-section">
+      <h2 class="report-section-title">Similar cities</h2>
+      <div class="panel">
+        <h3>Closest Safety Score to {{ result.city }}</h3>
+        <p class="muted-sm">Cities whose relative Safety Score is nearest to {{ result.city }}'s {{ safety.score }}/100 —
+        useful if you're weighing a few cities that are roughly comparable rather than extremes.</p>
+        <div class="similar-cities-grid">
+          {% for c in similar_cities %}
+          <a class="similar-city-card" href="{{ url_for('city_detail', city=c.city) }}">
+            <span class="grade-badge" style="background:{{ c.color }};">{{ c.grade }}</span>
+            <span>
+              <strong>{{ c.city }}</strong>
+              <span class="muted-sm">{{ c.state }} · {{ c.score }}/100</span>
+            </span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="report-section">
+      <h2 class="report-section-title">Common questions</h2>
+      <div class="panel">
+        <details class="faq-item" open>
+          <summary>Why does the {{ result.target_year }} figure differ from the real 2022–2024 numbers?</summary>
+          <p>The 2022–2024 numbers (above) are what NCRB actually reported — measured history. The
+          {{ result.target_year }} figure is a statistical projection built from that history, not a measurement.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Does a low Safety Score mean {{ result.city }} is dangerous?</summary>
+          <p>No — the score only ranks {{ result.city }} against the other 18 cities in this specific set, using
+          projected case volume per resident. It says nothing about any specific street, neighbourhood, or real-time
+          risk. See <a href="{{ url_for('methodology') }}#safety-score">how it's calculated</a>.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Where does this data come from?</summary>
+          <p>NCRB's "Crime in India 2024" report and 2011 Census population figures, via Government of India open
+          data. Full citations on the <a href="{{ url_for('methodology') }}">Methodology</a> page.</p>
+        </details>
+      </div>
+    </section>
+
+    <div class="disclosure-banner">
+      <strong>What this is:</strong> the 2022–2024 figures above are real NCRB historical data; the {{ result.target_year }}
+      figures are a statistical projection — not a live crime feed and not a safety/emergency tool. City-level crime-type
+      splits are modeled from the real national crime-type mix, not an independently measured per-city ground truth.
+      <a href="{{ url_for('methodology') }}">Read the full methodology →</a>
+    </div>
+  </main>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script id="result-data" type="application/json">
+{
+  "breakdown": {{ result.crime_breakdown|tojson }},
+  "history": {{ history|tojson }},
+  "categoryHistory": {{ category_history|tojson }},
+  "mapMarkers": {{ map_markers|tojson }},
+  "selectedCity": {{ result.city|tojson }},
+  "current": {
+    "city": {{ result.city|tojson }},
+    "state": {{ state|tojson }},
+    "total_predicted_cases": {{ result.total_predicted_cases|tojson }},
+    "projected_population_lakhs": {{ result.projected_population_lakhs|tojson }},
+    "overall_rate": {{ summary.overall_rate|tojson }},
+    "top_category": {{ summary.top_category|tojson }}
+  }
+}
+</script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+<script src="{{ url_for('static', filename='js/compare-widget.js') }}"></script>
+<script src="{{ url_for('static', filename='js/result-actions.js') }}"></script>
+<script src="{{ url_for('static', filename='js/report-nav.js') }}"></script>
+{% endblock %}

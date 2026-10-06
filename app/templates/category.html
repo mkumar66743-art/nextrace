@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ crime_head }} — by city{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><a href="{{ url_for('explorer') }}">Data Explorer</a><span class="sep">/</span><span>{{ crime_head }}</span>{% endblock %}
+{% block content %}
+<section class="category-page">
+  <h1>{{ crime_head }} — all 19 cities</h1>
+  <p class="muted-sm">2026 projected cases for this category only, ranked across every NCRB metro city.
+  <a href="{{ url_for('glossary') }}">What does "{{ crime_head }}" mean? →</a></p>
+
+  <div class="panel">
+    <h2>Browse by category</h2>
+    <div class="category-picker">
+      {% for head in crime_heads %}
+      <a href="{{ url_for('category_detail', crime_head=head) }}" class="{{ 'is-active' if head == crime_head else '' }}">{{ head }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Rank</th>
+          <th scope="col">City</th>
+          <th scope="col">Predicted cases (2026)</th>
+          <th scope="col">Predicted rate (per lakh)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><span class="rank-badge {{ 'rank-1' if row.rank == 1 else '' }}">{{ row.rank }}</span></td>
+          <td>{{ row.city }}</td>
+          <td class="num">{{ "{:,.0f}".format(row.predicted_cases) }}</td>
+          <td class="num">{{ row.predicted_rate_per_lakh }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="disclosure-banner">
+    Figures are a 2026 statistical projection, modeled from the real national crime-type mix applied to each
+    city's real total — not an independently measured per-city figure. See the full
+    <a href="{{ url_for('methodology') }}">Methodology</a>.
+  </div>
+</section>
+{% endblock %}

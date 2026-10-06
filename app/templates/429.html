@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Too many requests{% endblock %}
+{% block content %}
+<section class="error-page">
+  <div class="panel error-panel">
+    <span class="error-icon error-icon-warn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    </span>
+    <h1>Too many requests</h1>
+    <p class="muted-sm">You've hit this page's request limit for the moment — it resets within a minute. This limit is
+    shared across the search form, city pages, and the Disha chat widget.</p>
+    {% include "_error_links.html" %}
+  </div>
+</section>
+{% endblock %}

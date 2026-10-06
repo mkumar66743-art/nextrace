@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+model/artifacts/*
+!model/artifacts/.gitkeep
+data/*.db
+*.log
+.DS_Store

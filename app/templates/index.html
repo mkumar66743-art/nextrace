@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}Predict{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+{% endblock %}
+{% block content %}
+<section class="home-hero">
+  <h1>Where is crime headed in 2026?</h1>
+  <p class="hero-sub">
+    Click a city on the map, or pick one below. Every number traces back to real NCRB historical data —
+    this is a research-informed analytics tool, not a live feed or a safety app.
+  </p>
+</section>
+
+{% if facts %}
+<div class="fact-banner">
+  <svg class="icon fact-banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <span><strong>Did you know?</strong> <span id="fact-banner-text">{{ facts[0] }}</span></span>
+</div>
+<script id="facts-data" type="application/json">{{ facts|tojson }}</script>
+{% endif %}
+
+<section class="panel map-hero">
+  <div class="map-hero-head">
+    <div>
+      <h2 style="border:none; padding:0; margin:0;" id="map-hero-title">India, by relative Safety Score</h2>
+      <p class="muted-sm" style="margin:4px 0 0;" id="map-hero-sub">Click any city to open its full 2026 report. Color and size reflect
+      the Safety Score (0–100) — a comparison across these 19 cities only, not an absolute safety rating.
+      <a href="{{ url_for('methodology') }}">How it's calculated →</a></p>
+    </div>
+    <div class="map-controls">
+      <label for="crime-category-select" class="map-control-label">Show on map</label>
+      <select id="crime-category-select">
+        <option value="__overall__">Overall Safety Score</option>
+        {% for head in crime_heads %}
+        <option value="{{ head }}">{{ head }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div id="home-map" class="map-container map-container-lg"></div>
+  <p class="map-data-note">Map colors come from real NCRB-reported case data per city, 2026-projected by category — not
+  individual incident locations or times, which NCRB and India's open data portals don't publish. <a href="{{ url_for('methodology') }}#no-incident-data">Why →</a></p>
+  <div class="map-legend">
+    {% for grade, color in grade_colors.items() %}
+    <span><span class="swatch" style="background:{{ color }}"></span>Grade {{ grade }}</span>
+    {% endfor %}
+    <span><span class="swatch marker-hotspot" style="background:{{ grade_colors.F }}"></span>Pulsing = elevated risk (D/F)</span>
+  </div>
+  <p class="map-fallback" id="home-map-fallback">The map could not load tiles (no network reachable from this browser).
+    Every city is still listed below and in the <a href="{{ url_for('explorer') }}">Data Explorer</a>.</p>
+</section>
+<script id="home-map-data" type="application/json">{{ map_cities|tojson }}</script>
+<script id="home-map-category-data" type="application/json">{{ category_map|tojson }}</script>
+
+{% if leaderboard %}
+<section class="leaderboard-section">
+  <div class="leaderboard-grid">
+    <div class="panel leaderboard-col">
+      <h3 class="leaderboard-heading leaderboard-heading-good">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
+        Lowest relative concern
+      </h3>
+      {% for row in leaderboard.safest %}
+      <a class="leaderboard-row-btn" href="{{ url_for('city_detail', city=row.city) }}">
+        <span class="grade-badge" style="background:{{ row.color }};">{{ row.grade }}</span>
+        <span class="leaderboard-city">{{ row.city }}</span>
+        <span class="leaderboard-score">{{ row.score }}/100</span>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="panel leaderboard-col">
+      <h3 class="leaderboard-heading leaderboard-heading-bad">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+        Highest relative concern
+      </h3>
+      {% for row in leaderboard.highest_concern %}
+      <a class="leaderboard-row-btn" href="{{ url_for('city_detail', city=row.city) }}">
+        <span class="grade-badge" style="background:{{ row.color }};">{{ row.grade }}</span>
+        <span class="leaderboard-city">{{ row.city }}</span>
+        <span class="leaderboard-score">{{ row.score }}/100</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  <p class="muted-sm"><a href="{{ url_for('explorer') }}">See the full ranked list of all 19 cities →</a></p>
+</section>
+{% endif %}
+
+{% if early_warning %}
+<section class="panel early-warning-panel">
+  <h2 style="margin-top:0;">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    Early warning — rising trend
+  </h2>
+  <p class="muted-sm">These cities' <strong>real, measured NCRB case counts</strong> (not the 2026 projection) rose from
+  2022 to 2024 — the actual direction things are moving, not just where a city currently ranks.</p>
+  <div class="early-warning-list">
+    {% for row in early_warning %}
+    <a class="early-warning-row" href="{{ url_for('city_detail', city=row.city) }}">
+      <span class="grade-badge" style="background:{{ row.color }};">{{ row.grade }}</span>
+      <span class="early-warning-city">
+        <strong>{{ row.city }}</strong>
+        <span class="muted-sm">{{ row.state }}</span>
+      </span>
+      <span class="trend-pill trend-up">↑ {{ row.trend.pct_abs }}% · {{ row.trend.from_year }}→{{ row.trend.to_year }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="persona-section">
+  <h2 style="border:none; padding:0;">Popular ways to use NexTrace</h2>
+  <div class="persona-grid">
+    <a class="persona-card" href="{{ url_for('overview') }}">
+      <span class="persona-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18.4 8.6 12 15l-4-4-3.6 3.6"/></svg></span>
+      <strong>Governing or administering a state?</strong>
+      <span class="muted-sm">See every tracked city rolled up by state, with national totals and real trends — the view built for policy review.</span>
+    </a>
+    <a class="persona-card" href="{{ url_for('compare') }}">
+      <span class="persona-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg></span>
+      <strong>Relocating or traveling?</strong>
+      <span class="muted-sm">Compare your current city against where you're headed — side by side, with real historical trends.</span>
+    </a>
+    <a class="persona-card" href="{{ url_for('explorer') }}">
+      <span class="persona-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg></span>
+      <strong>Want the full picture?</strong>
+      <span class="muted-sm">Browse, search, and sort every one of the 19 cities in one ranked table.</span>
+    </a>
+    <a class="persona-card" href="{{ url_for('explorer') }}#categories">
+      <span class="persona-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></span>
+      <strong>Curious about one category?</strong>
+      <span class="muted-sm">See how a single crime type — like theft or fraud — compares across all 19 cities.</span>
+    </a>
+    <a class="persona-card" href="{{ url_for('methodology') }}">
+      <span class="persona-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span>
+      <strong>Researching or reporting?</strong>
+      <span class="muted-sm">Full data sourcing, modeling approach, and known limitations — plus CSV export.</span>
+    </a>
+  </div>
+</section>
+
+{% if current_user.is_authenticated %}
+<section class="dashboard-section">
+  <h2 style="border:none; padding:0;">Your cities</h2>
+  {% if dashboard_rows %}
+  <div class="dashboard-grid">
+    {% for row in dashboard_rows %}
+    <div class="panel dashboard-card">
+      <h3>{{ row.city }}</h3>
+      <span class="stat-label">Total predicted cases (2026)</span>
+      <span class="stat-value">{{ "{:,.0f}".format(row.total_predicted_cases) }}</span>
+      <form class="save-city-form" method="POST" action="{{ url_for('unsave_city', city=row.city) }}" style="margin-top:10px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn-secondary" style="color:var(--navy); border-color:var(--navy);">Remove</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="panel">
+    <p class="muted-sm">You haven't saved any cities yet. Generate a projection below, then save it to build your dashboard.</p>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="hero-grid">
+  <div class="panel">
+    <h2>Or jump straight to a city</h2>
+
+    {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <button type="button" class="btn-secondary" id="locate-btn" style="width:100%; justify-content:center; margin-bottom:14px;">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span id="locate-btn-label">Use my location</span>
+    </button>
+    <p class="muted-sm" id="locate-status" style="margin:-8px 0 14px;" hidden></p>
+    <p class="muted-sm" style="margin:-8px 0 14px; text-align:center;">— or pick manually —</p>
+
+    <form class="predict-form" method="POST" action="{{ url_for('predict') }}">
+      <div class="field">
+        <label for="city">City</label>
+        <select id="city" name="city" class="city-select" required>
+          {% for city in cities %}
+            <option value="{{ city }}" {% if city == default_city %}selected{% endif %}>{{ city }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="pin_code">Pin code <span class="field-hint">(optional — if given, it must be real and picks the city for you)</span></label>
+        <input type="text" id="pin_code" name="pin_code" placeholder="e.g. 560001" maxlength="6" pattern="\d{6}" inputmode="numeric">
+        <p class="muted-sm" style="margin:6px 0 0;">A pin code overrides the city dropdown above — leave it blank to pick a city manually.</p>
+      </div>
+
+      <button type="submit" class="btn-primary">
+        <span>Generate Projection</span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8h11M9 3l5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>At a glance</h2>
+    <div class="trust-strip">
+      <div><strong>19</strong><span>NCRB metro cities</span></div>
+      <div><strong>10</strong><span>crime categories</span></div>
+      <div><strong>2022–24</strong><span>real NCRB data</span></div>
+    </div>
+    <p class="muted-sm" style="margin-top:16px;">
+      Prefer a ranked table? Open the
+      <a href="{{ url_for('explorer') }}">Data Explorer</a> for all 19 cities,
+      or read the <a href="{{ url_for('methodology') }}">Methodology</a> for how projections are built.
+    </p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="{{ url_for('static', filename='js/home-map.js') }}"></script>
+<script src="{{ url_for('static', filename='js/fact-banner.js') }}"></script>
+<script id="city-coords-data" type="application/json">{{ city_coords|tojson }}</script>
+<script src="{{ url_for('static', filename='js/locate-me.js') }}"></script>
+{% endblock %}
