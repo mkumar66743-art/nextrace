@@ -1,0 +1,9 @@
+# Never bake secrets or user data into the image.
+.env
+data/*.db
+data/*.log
+.venv/
+.git/
+__pycache__/
+**/__pycache__/
+.pytest_cache/

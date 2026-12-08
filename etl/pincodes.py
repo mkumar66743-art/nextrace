@@ -19,8 +19,9 @@ Run directly to regenerate data/processed/pincode_directory.json:
 
 import csv
 import json
-import urllib.request
 from pathlib import Path
+
+import requests
 
 RAW_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
 PROCESSED_DIR = Path(__file__).resolve().parent.parent / "data" / "processed"
@@ -68,7 +69,11 @@ def download() -> None:
     if PINCODE_CSV_FILE.exists():
         return
     print(f"Downloading {PINCODE_CSV_URL} ...")
-    urllib.request.urlretrieve(PINCODE_CSV_URL, PINCODE_CSV_FILE)
+    # requests (certifi CA bundle) instead of urllib: stdlib urllib fails TLS on
+    # python.org Python installs that never ran "Install Certificates".
+    response = requests.get(PINCODE_CSV_URL, timeout=60)
+    response.raise_for_status()
+    PINCODE_CSV_FILE.write_bytes(response.content)
 
 
 def build() -> dict[str, str]:

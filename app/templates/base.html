@@ -43,6 +43,7 @@
     </a>
     <nav class="main-nav" aria-label="Primary">
       <a href="{{ url_for('index') }}" {% if active_page == 'home' %}class="is-active" aria-current="page"{% endif %}>Home</a>
+      <a href="{{ url_for('crime_map') }}" {% if active_page == 'map' %}class="is-active" aria-current="page"{% endif %}>Crime Map</a>
       <a href="{{ url_for('overview') }}" {% if active_page == 'overview' %}class="is-active" aria-current="page"{% endif %}>State Overview</a>
       <a href="{{ url_for('explorer') }}" {% if active_page == 'explorer' %}class="is-active" aria-current="page"{% endif %}>Data Explorer</a>
       <a href="{{ url_for('compare') }}" {% if active_page == 'compare' %}class="is-active" aria-current="page"{% endif %}>Compare Cities</a>
@@ -54,6 +55,10 @@
         <a class="bell-link" href="{{ url_for('notifications') }}" aria-label="Notifications{% if unread_notification_count %} ({{ unread_notification_count }} unread){% endif %}">
           🔔{% if unread_notification_count %}<span class="bell-badge">{{ unread_notification_count }}</span>{% endif %}
         </a>
+        <a class="btn-secondary{% if active_page == 'alerts' %} is-active{% endif %}" href="{{ url_for('sms_alerts') }}" {% if active_page == 'alerts' %}aria-current="page"{% endif %}>SMS alerts</a>
+        {% if is_admin %}
+        <a class="btn-secondary{% if active_page == 'admin' %} is-active{% endif %}" href="{{ url_for('admin_reports') }}" {% if active_page == 'admin' %}aria-current="page"{% endif %}>Admin</a>
+        {% endif %}
         <form method="POST" action="{{ url_for('logout') }}" style="display:inline;">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn-secondary">Log out</button>
@@ -116,7 +121,7 @@
     </div>
     <div>
       <h3>In an emergency</h3>
-      <p>This tool does not report real-time or street-level incidents. For a real emergency in
+      <p>The crime map shows only admin-verified reports and is not a live police feed. For a real emergency in
       Bengaluru, use the official <strong>Suraksha</strong> app or dial <strong>112</strong>.</p>
     </div>
   </div>

@@ -11,19 +11,20 @@
     using a model trained on real National Crime Records Bureau (NCRB) statistics. It is built for
     awareness, research, and policy interest. It is an independent project, not an official output of
     NCRB, any State Police department, or the Government of India.</p>
-    <p><strong>This is not a safety or emergency app.</strong> It does not know about any specific street,
-    building, or real-time incident. For a real emergency in Bengaluru, use the official
+    <p><strong>This is not a safety or emergency app.</strong> The <a href="{{ url_for('crime_map') }}">crime map</a>
+    shows only admin-verified reports and is not a live police feed. For a real emergency in Bengaluru, use the official
     <strong>Suraksha</strong> app (Bengaluru City Police) or dial <strong>112</strong>. For crowdsourced,
-    street-level safety perception, see apps like Safetipin. NexTrace does none of that — it reports
-    citywide annual statistical trends only.</p>
+    street-level safety perception, see apps like Safetipin. NexTrace does not do that — apart from the crime map, it
+    reports citywide annual statistical trends only.</p>
     <p class="muted-sm">For exact data sources, modeling approach, and known limitations, see the full
     <a href="{{ url_for('methodology') }}">Methodology</a> page.</p>
   </div>
 
   <div class="panel">
     <h2>Accounts</h2>
-    <p>An account is optional and only adds a personal dashboard (saved cities + update notices) —
-    every analytics feature works fully without logging in. This project has no outbound email
+    <p>An account is optional. It adds a personal dashboard (saved cities and update notices) and
+    lets you sign up for SMS crime alerts. Your phone number is stored encrypted and you can delete it
+    at any time; every analytics feature works fully without logging in. This project has no outbound email
     infrastructure, so there is currently no password-reset flow and no email-verification step;
     choose a password you'll remember.</p>
   </div>

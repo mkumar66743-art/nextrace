@@ -12,7 +12,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_login import current_user, login_required, login_user, logout_user
 
-from app import analytics, auth_service, narrative, notifications_service, saved_cities_service
+from app import analytics, auth_service, crime_map, narrative, notifications_service, saved_cities_service
 from app.auth_service import EmailTakenError, InvalidCredentialsError
 from app.city_coordinates import CITY_COORDINATES, DEFAULT_CITY
 from app.city_regions import CITY_STATE, CITY_ZONE, ZONES
@@ -24,6 +24,7 @@ from app.overview import compute_national_overview, compute_state_overview
 from app.pin_codes import city_for_pin_code
 from app.prediction_service import ArtifactsNotFoundError, PredictionService
 from app.safety_index import GRADE_COLOR, compute_scores, trend_from_history
+from app.sms import routes as sms_routes
 from etl.sources import CRIME_HEADS
 
 PIN_CODE_RE = re.compile(r"^\d{6}$")
@@ -615,5 +616,9 @@ def create_app(testing: bool = False, db_path: str | None = None) -> Flask:
     def server_error(exc):
         logger.error("Unhandled server error: %s", exc, exc_info=True)
         return render_template("500.html"), 500
+
+    google_maps_key = os.environ.get("GOOGLE_MAPS_API_KEY", "").strip()
+    sms_routes.init_app(app, limiter, service.valid_cities, google_maps_key)
+    crime_map.init_app(app, google_maps_key)
 
     return app

@@ -4,6 +4,9 @@ __pycache__/
 .env
 data/raw/*
 !data/raw/.gitkeep
+# NCRB source tables: committed because the host refuses some automated downloads.
+!data/raw/table_1.2_crimehead_2022-24.xlsx
+!data/raw/table_1b.1_ipc_bns_2022-24.xlsx
 data/processed/*
 !data/processed/.gitkeep
 model/artifacts/*

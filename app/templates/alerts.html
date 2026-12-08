@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}SMS alerts{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>SMS alerts</span>{% endblock %}
+
+{% macro number_form(submit_label, can_send) %}
+<form method="POST" action="{{ url_for('sms_request_code') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="nx-phone-row">
+    <div class="field">
+      <label for="country_code">Country code</label>
+      <input type="text" id="country_code" name="country_code" value="+91" inputmode="tel" maxlength="5"
+             autocomplete="tel-country-code" required>
+    </div>
+    <div class="field">
+      <label for="phone">Mobile number</label>
+      <input type="tel" id="phone" name="phone" maxlength="20" autocomplete="tel-national"
+             placeholder="98765 43210" required>
+    </div>
+  </div>
+  <div class="field">
+    <label for="city">City to get alerts for</label>
+    <select id="city" name="city" required>
+      <option value="">Choose a city</option>
+      {% for city in cities %}
+      <option value="{{ city }}" {% if sub and sub.city == city %}selected{% endif %}>{{ city }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label class="nx-check">
+      <input type="checkbox" name="consent" required>
+      <span>I agree to receive crime alerts by SMS on this number. I can turn them off or delete my number at any
+      time.</span>
+    </label>
+  </div>
+  <button type="submit" class="btn-primary" {% if not can_send %}disabled{% endif %}>{{ submit_label }}</button>
+</form>
+{% endmacro %}
+
+{% macro delete_form() %}
+<form method="POST" action="{{ url_for('sms_delete') }}"
+      data-confirm="Delete your number? SMS alerts will stop."
+      onsubmit="return confirm(this.dataset.confirm)">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="btn-secondary btn-danger">Delete my number</button>
+</form>
+{% endmacro %}
+
+{% block content %}
+<section class="nx-page nx-narrow">
+  <h1>SMS alerts</h1>
+  <p class="muted-sm">Get a text when an admin publishes a verified incident in your city, or when the city's alert
+  status changes. At most {{ daily_cap }} messages a day. This is not an emergency service: dial
+  <strong>112</strong> in an emergency.</p>
+
+  {% if not svc.live %}
+  <div class="alert alert-warn" role="status"><strong>SMS is not configured on this server,</strong> so no message can
+  be sent: no codes and no alerts.</div>
+  {% endif %}
+
+  {% if svc.demo %}
+  <div class="alert alert-warn" role="status"><strong>Free demo mode:</strong> no SMS is sent to any phone. What your
+  number would receive appears in the Demo phone on this page.</div>
+  {% if sub %}
+  <div class="panel">
+    <h2>Demo phone</h2>
+    {% for message in inbox %}
+    <div class="nx-sms"><span class="muted-sm">{{ message.at.strftime('%d %b, %H:%M') }}</span>{{ message.body }}</div>
+    {% else %}
+    <p class="muted-sm">No messages. They are cleared when the server restarts.</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endif %}
+
+  {% if not svc.enabled %}
+  <div class="panel">
+    <h2>SMS alerts are not set up</h2>
+    <p>The server has no phone encryption key, so numbers cannot be stored. The site administrator needs to set
+    <code>NEXTRACE_PHONE_KEY</code> and restart.</p>
+    <p>You can still see verified incidents on the <a href="{{ url_for('crime_map') }}">crime map</a>.</p>
+    {% if sub %}{{ delete_form() }}{% endif %}
+  </div>
+
+  {% elif not sub %}
+  <div class="panel">
+    <h2>Add your mobile number</h2>
+    <p class="muted-sm">We send a 6-digit code to confirm the number is yours. It is stored encrypted.</p>
+    {{ number_form("Send code", svc.live) }}
+  </div>
+
+  {% elif sub.code_hash %}
+  <div class="panel">
+    <h2>Enter your code</h2>
+    <p>We sent a 6-digit code to <strong>{{ masked }}</strong>. It expires 10 minutes after sending.</p>
+    <form method="POST" action="{{ url_for('sms_verify_code') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="code">6-digit code</label>
+        <input type="text" id="code" name="code" class="nx-code" inputmode="numeric" autocomplete="one-time-code"
+               pattern="[0-9]{6}" maxlength="6" required>
+      </div>
+      <button type="submit" class="btn-primary">Verify number</button>
+    </form>
+    <form method="POST" action="{{ url_for('sms_resend_code') }}" class="nx-resend">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn-secondary" {% if not svc.live %}disabled{% endif %}>Resend code</button>
+    </form>
+    <details class="faq-item">
+      <summary>Change number</summary>
+      <p class="muted-sm">We will send a new code to the new number. Wait a minute after the last code.</p>
+      {{ number_form("Send code to this number", svc.live) }}
+    </details>
+    <div class="nx-resend">{{ delete_form() }}</div>
+  </div>
+
+  {% else %}
+  <div class="panel">
+    <h2>Your alerts</h2>
+    <dl class="nx-facts">
+      <dt>Number</dt><dd>{{ masked }}</dd>
+      <dt>Alerts</dt><dd>{{ "On" if sub.enabled else "Off" }}</dd>
+      <dt>City</dt><dd>{{ sub.city }}</dd>
+      <dt>Alert status</dt>
+      <dd>
+        {% if band %}
+        <span class="nx-status nx-status-{{ band.band|lower }}">{{ band.band }}</span>
+        <span class="muted-sm">{{ band.rate }} reported cases per lakh, NCRB 2024</span>
+        {% else %}
+        <span class="nx-status">n/a</span>
+        {% endif %}
+      </dd>
+      <dt>Sent today</dt><dd>{{ sent_today }} of {{ daily_cap }} <span class="muted-sm">(resets 05:30 IST)</span></dd>
+    </dl>
+
+    <form method="POST" action="{{ url_for('sms_toggle') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="enabled" value="{{ '0' if sub.enabled else '1' }}">
+      <button type="submit" class="{{ 'btn-secondary' if sub.enabled else 'btn-primary' }}">
+        Turn alerts {{ "off" if sub.enabled else "on" }}
+      </button>
+    </form>
+
+    <form method="POST" action="{{ url_for('sms_change_city') }}" class="nx-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="city">Change city</label>
+        <select id="city" name="city" required>
+          {% for city in cities %}
+          <option value="{{ city }}" {% if sub.city == city %}selected{% endif %}>{{ city }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn-secondary">Save city</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>Recent messages</h2>
+    {% if history %}
+    <div class="nx-table-scroll" tabindex="0" role="region" aria-label="Recent messages">
+      <table>
+        <thead>
+          <tr><th scope="col">Time (UTC)</th><th scope="col">About</th><th scope="col">City</th>
+              <th scope="col">Alert status</th><th scope="col">Result</th></tr>
+        </thead>
+        <tbody>
+          {% for row in history %}
+          <tr>
+            <td>{{ row.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+            <td>{{ "Status change" if row.kind == "band_change" else "Incident" }}</td>
+            <td>{{ row.city }}</td>
+            <td><span class="nx-status nx-status-{{ row.band|lower }}">{{ row.band }}</span></td>
+            <td>{{ status_label.get(row.status, row.status) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted-sm">No messages yet. You will see them here after the first alert for your city.</p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Delete your number</h2>
+    <p class="muted-sm">Removes the stored number and stops all SMS.</p>
+    {{ delete_form() }}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

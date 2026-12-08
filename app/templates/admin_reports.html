@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Admin reports{% endblock %}
+{% block head %}
+{% if not google_maps_key %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+{% endif %}
+{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>Admin reports</span>{% endblock %}
+{% block content %}
+<section class="nx-page">
+  <h1>Verified crime reports</h1>
+  <p class="muted-sm">A saved report appears on the public <a href="{{ url_for('crime_map') }}">crime map</a> and is
+  texted to verified subscribers in that city.</p>
+
+  {% if not sms_live %}
+  <div class="alert alert-warn" role="status"><strong>SMS is not configured.</strong> Reports are saved and shown on the
+  map, but no SMS is sent.</div>
+  {% elif sms_demo %}
+  <div class="alert alert-warn" role="status"><strong>Free demo mode:</strong> no SMS is sent to phones. Subscribers see
+  each alert in the Demo phone on their SMS alerts page, and it is printed in the server terminal.</div>
+  {% endif %}
+
+  <div class="panel">
+    <h2>New report</h2>
+    <div class="nx-banner" role="note">
+      <strong>Do not include names or anything that could identify a victim</strong> (house or flat number, phone,
+      workplace, school, relatives, age with address). The area and description are public and sent by SMS.
+    </div>
+    <form method="POST" action="{{ url_for('admin_create_report') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="grid-2 nx-form-grid">
+        <div>
+          <div class="field">
+            <label for="r-city">City</label>
+            <select id="r-city" name="city" required>
+              <option value="">Choose a city</option>
+              {% for city in cities %}
+              <option value="{{ city }}" {% if form.get('city') == city %}selected{% endif %}>{{ city }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="r-area">Area or locality</label>
+            <input type="text" id="r-area" name="area" value="{{ form.get('area', '') }}" minlength="2" maxlength="120"
+                   required>
+          </div>
+          <div class="field">
+            <label for="r-type">Crime type</label>
+            <select id="r-type" name="crime_type" required>
+              <option value="">Choose a type</option>
+              {% for type in crime_types %}
+              <option value="{{ type }}" {% if form.get('crime_type') == type %}selected{% endif %}>{{ type }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="r-severity">Severity</label>
+            <select id="r-severity" name="severity" required>
+              <option value="">Choose a severity</option>
+              {% for severity in severities %}
+              <option value="{{ severity }}" {% if form.get('severity') == severity %}selected{% endif %}>{{ severity }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="r-when">Date and time of the incident (IST)</label>
+            <input type="datetime-local" id="r-when" name="incident_at" value="{{ form.get('incident_at', '') }}" required>
+          </div>
+        </div>
+
+        <div id="location-picker" data-google-key="{{ google_maps_key }}">
+          <p class="nx-field-title" id="picker-label">Location <span class="field-hint">(click the map to set it)</span></p>
+          <div class="alert alert-error" id="picker-error" role="alert" hidden></div>
+          <div class="map-container nx-picker" id="picker-map" role="region" aria-labelledby="picker-label"></div>
+          <p class="muted-sm" id="picker-status" role="status">No point selected yet.</p>
+          <div class="nx-latlng">
+            <div class="field">
+              <label for="r-lat">Latitude</label>
+              <input type="text" id="r-lat" name="latitude" value="{{ form.get('latitude', '') }}" inputmode="decimal" required>
+            </div>
+            <div class="field">
+              <label for="r-lng">Longitude</label>
+              <input type="text" id="r-lng" name="longitude" value="{{ form.get('longitude', '') }}" inputmode="decimal" required>
+            </div>
+          </div>
+          <button type="button" class="btn-secondary" id="picker-centre" disabled>Use map centre</button>
+        </div>
+      </div>
+
+      <div class="field nx-spaced">
+        <label for="r-description">Description <span class="field-hint">(10 to 1000 characters; the first 280 go in the SMS)</span></label>
+        <textarea id="r-description" name="description" minlength="10" maxlength="1000" rows="4" required>{{ form.get('description', '') }}</textarea>
+      </div>
+      <div class="field">
+        <label for="r-source">Source note <span class="field-hint">(how this can be verified later; not shown publicly)</span></label>
+        <input type="text" id="r-source" name="source_note" value="{{ form.get('source_note', '') }}" minlength="3"
+               maxlength="300" required>
+      </div>
+      <div class="field">
+        <label class="nx-check">
+          <input type="checkbox" name="verified" required>
+          <span>I have verified this report</span>
+        </label>
+      </div>
+      <button type="submit" class="btn-primary">Publish report</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>City risk levels</h2>
+    <p class="muted-sm">From NCRB 2024 reported cases per lakh residents. Rechecking sends a status-change SMS to
+    subscribers of any city whose level differs from the last check. The first check only records levels.</p>
+    <ul class="nx-bands">
+      {% for city, info in city_bands|dictsort %}
+      <li>
+        <span>{{ city }} <span class="muted-sm">{{ info.rate }}</span></span>
+        <span class="nx-status nx-status-{{ info.band|lower }}">{{ info.band }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <form method="POST" action="{{ url_for('admin_recheck_risk') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn-secondary">Recheck risk levels</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>Recent reports</h2>
+    {% if reports %}
+    <div class="nx-table-scroll" tabindex="0" role="region" aria-label="Recent reports">
+      <table class="nx-reports">
+        <thead>
+          <tr><th scope="col">Incident (IST)</th><th scope="col">Place</th><th scope="col">Type</th>
+              <th scope="col">Description and source</th><th scope="col">SMS</th>
+              <th scope="col"><span class="sr-only">Actions</span></th></tr>
+        </thead>
+        <tbody>
+          {% for report in reports %}
+          <tr>
+            <td>{{ report.incident_at.strftime('%d %b %Y, %H:%M') }}</td>
+            <td><strong>{{ report.area }}</strong><br><span class="muted-sm">{{ report.city }}</span></td>
+            <td>{{ report.crime_type }}<br><span class="muted-sm">{{ report.severity }} severity</span>
+              {% if report.is_sample %}<br><span class="nx-tag nx-tag-sample">Sample</span>{% endif %}</td>
+            <td class="nx-desc">{{ report.description }}<br><span class="muted-sm">Source: {{ report.source_note }}</span></td>
+            <td>
+              {% if report.is_sample %}
+              <span class="muted-sm">Samples never send</span>
+              {% elif sent.get(report.id) %}
+              {% for status, count in sent[report.id]|dictsort %}
+              <div>{{ count }} {{ status_label.get(status, status) }}</div>
+              {% endfor %}
+              {% else %}
+              <span class="muted-sm">No SMS recorded</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="POST" action="{{ url_for('admin_delete_report', report_id=report.id) }}"
+                    data-confirm="Delete the {{ report.crime_type }} report for {{ report.area }}, {{ report.city }}? SMS already sent cannot be recalled."
+                    onsubmit="return confirm(this.dataset.confirm)">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn-secondary btn-danger"
+                        aria-label="Delete the {{ report.crime_type }} report for {{ report.area }}, {{ report.city }}">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted-sm">No reports yet. Publish one above and it will appear here and on the crime map.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+{% if not google_maps_key %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+{% endif %}
+<script id="city-coords-data" type="application/json">{{ city_coords|tojson }}</script>
+<script src="{{ url_for('static', filename='js/map-loader.js') }}"></script>
+<script src="{{ url_for('static', filename='js/location-picker.js') }}"></script>
+{% endblock %}

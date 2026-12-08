@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% set glyphs = {
+  "Murder": "M",
+  "Crimes Against Women & Children": "WC",
+  "Kidnapping & Abduction": "K",
+  "Robbery & Dacoity": "R",
+  "Burglary": "B",
+  "Theft": "T",
+  "Riots": "Ri",
+  "Cheating & Fraud": "F",
+  "Criminal Breach of Trust": "CT",
+  "Assault": "A",
+  "Other IPC/BNS Crimes": "O",
+} %}
+{% block title %}Crime Map{% endblock %}
+{% block head %}
+{% if not google_maps_key %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+{% endif %}
+{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span>Crime Map</span>{% endblock %}
+{% block content %}
+<section class="nx-page" id="crime-map-app" data-google-key="{{ google_maps_key }}" data-api="{{ url_for('api_incidents') }}">
+  <h1>Crime map</h1>
+  <p class="muted-sm">Incidents published by an admin after verification. This is not a live police feed and does not
+  show every crime. In an emergency dial <strong>112</strong>.</p>
+
+  <div class="nx-banner" id="sample-banner" role="note" {% if not has_samples %}hidden{% endif %}>
+    <strong>Sample data is shown.</strong> Incidents marked <span class="nx-tag nx-tag-sample">Sample</span> are
+    demonstration entries. They are not real and did not happen.
+  </div>
+
+  <noscript><div class="alert alert-error">The crime map needs JavaScript to load incidents.</div></noscript>
+
+  <form class="panel nx-filters" id="map-filters" role="search" aria-label="Filter incidents">
+    <div class="field nx-filter-search">
+      <label for="f-q">Search area or city</label>
+      <input type="search" id="f-q" name="q" maxlength="100" placeholder="e.g. Koramangala" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="f-type">Crime type</label>
+      <select id="f-type" name="type">
+        <option value="">All types</option>
+        {% for type in crime_types %}<option value="{{ type }}">{{ type }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-city">City</label>
+      <select id="f-city" name="city">
+        <option value="">All cities</option>
+        {% for city in cities %}<option value="{{ city }}">{{ city }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-severity">Severity</label>
+      <select id="f-severity" name="severity">
+        <option value="">All severities</option>
+        {% for severity in severities|reverse %}<option value="{{ severity }}">{{ severity }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-from">Date from</label>
+      <input type="date" id="f-from" name="from">
+    </div>
+    <div class="field">
+      <label for="f-to">Date to</label>
+      <input type="date" id="f-to" name="to">
+    </div>
+    <button type="button" class="btn-secondary nx-filter-reset" id="map-reset">Reset filters</button>
+  </form>
+
+  <div class="nx-statusline">
+    <p id="map-summary" role="status">Loading incidents…</p>
+    <span class="muted-sm" id="map-updated"></span>
+  </div>
+  <div class="alert alert-error" id="load-error" role="alert" hidden></div>
+  <div class="alert alert-warn" id="map-empty" role="status" hidden></div>
+
+  <div class="nx-map-layout">
+    <div>
+      <div class="alert alert-error" id="map-error" role="alert" hidden></div>
+      <div class="map-container nx-map" id="crime-map" role="region" aria-label="Map of incidents"></div>
+
+      <div class="map-legend">
+        <strong>Severity</strong>
+        <span><span class="nx-dot" data-severity="high"></span> High</span>
+        <span><span class="nx-dot" data-severity="medium"></span> Medium</span>
+        <span><span class="nx-dot" data-severity="low"></span> Low</span>
+        <span><span class="nx-dot nx-dot-zone"></span> Circle: crime-prone area (3+ matching incidents)</span>
+      </div>
+      <ul class="nx-glyph-legend" aria-label="Crime type letters">
+        {% for type in crime_types %}
+        <li><span class="nx-glyph" aria-hidden="true">{{ glyphs.get(type, type[0]) }}</span> {{ type }}</li>
+        {% endfor %}
+      </ul>
+      <p class="muted-sm">Alert status
+        <span class="nx-status nx-status-red">RED</span>
+        <span class="nx-status nx-status-yellow">YELLOW</span>
+        <span class="nx-status nx-status-green">GREEN</span>
+        is a city-wide level from NCRB 2024 reported cases per lakh residents. It is separate from the severity of
+        one incident.</p>
+      {% if not google_maps_key %}
+      <p class="muted-sm">Showing OpenStreetMap. Set <code>GOOGLE_MAPS_API_KEY</code> in <code>.env</code> and restart
+      to switch to Google Maps.</p>
+      {% endif %}
+    </div>
+
+    <aside class="panel nx-side" aria-label="Area statistics and incidents">
+      <ul class="nx-totals" aria-label="Totals by severity">
+        <li data-severity="high"><span class="stat-label">High</span><strong id="total-high">–</strong></li>
+        <li data-severity="medium"><span class="stat-label">Medium</span><strong id="total-medium">–</strong></li>
+        <li data-severity="low"><span class="stat-label">Low</span><strong id="total-low">–</strong></li>
+        <li><span class="stat-label">Total</span><strong id="total-all">–</strong></li>
+      </ul>
+      <div class="region-filter" role="group" aria-label="Side panel view">
+        <button type="button" class="region-btn is-active" data-view="areas" aria-pressed="true">Areas</button>
+        <button type="button" class="region-btn" data-view="incidents" aria-pressed="false">Incidents</button>
+      </div>
+      <h2 id="side-title">Area statistics</h2>
+      <p class="muted-sm" id="side-note"></p>
+      <ul class="nx-list" id="side-list"><li class="muted-sm">Loading…</li></ul>
+      <button type="button" class="btn-secondary" id="side-more" hidden>Show more</button>
+    </aside>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+{% if not google_maps_key %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+{% endif %}
+<script id="crime-map-glyphs" type="application/json">{{ glyphs|tojson }}</script>
+<script src="{{ url_for('static', filename='js/map-loader.js') }}"></script>
+<script src="{{ url_for('static', filename='js/crime-map.js') }}"></script>
+{% endblock %}
