@@ -1,20 +1,14 @@
-"""SMS gateways. Twilio is called over its REST API with requests (no SDK).
-Without Twilio settings the app runs in free demo mode: nothing is sent to any phone,
-and each message is shown on the SMS alerts page and printed in the server terminal."""
+"""SMS gateways, called over their REST APIs with requests (no SDK): textbee (free,
+sends from your own Android phone) or Twilio (paid). Without either the app runs in
+"not configured" mode: nothing is sent and every attempt is recorded as not_configured."""
 
-import logging
-from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Protocol
 
 import requests
 
-from app.sms.phone import mask
-
-logger = logging.getLogger("nextrace.sms.demo")
-
+TEXTBEE_URL = "https://api.textbee.dev/api/v1/gateway/send-sms"
 TWILIO_URL = "https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json"
 NOT_CONFIGURED = "SMS is not configured on this server."
 
@@ -25,7 +19,6 @@ class SendResult:
     provider_id: str | None = None
     error: str | None = None
     not_configured: bool = False
-    demo: bool = False
 
 
 class SmsGateway(Protocol):
@@ -35,24 +28,6 @@ class SmsGateway(Protocol):
 class UnconfiguredGateway:
     def send(self, to: str, body: str) -> SendResult:
         return SendResult(ok=False, error=NOT_CONFIGURED, not_configured=True)
-
-
-class DemoGateway:
-    """Free demo: keeps the latest messages in memory (gone after a restart)."""
-
-    def __init__(self, keep: int = 100):
-        self._messages: deque = deque(maxlen=keep)
-        self._count = 0
-
-    def send(self, to: str, body: str) -> SendResult:
-        self._count += 1
-        self._messages.appendleft({"to": to, "body": body, "at": datetime.now()})
-        # ASCII only in the terminal: some Windows consoles cannot print the emoji.
-        logger.info("DEMO SMS (not sent) to %s: %s", mask(to), body.encode("ascii", "ignore").decode().strip())
-        return SendResult(ok=True, provider_id=f"DEMO{self._count:06d}", demo=True)
-
-    def inbox(self, to: str) -> list[dict]:
-        return [m for m in self._messages if m["to"] == to]
 
 
 class FakeGateway:
@@ -68,6 +43,35 @@ class FakeGateway:
             return SendResult(ok=False, error=error)
         self.sent.append((to, body))
         return SendResult(ok=True, provider_id=f"FAKE{len(self.sent):06d}")
+
+
+class TextbeeGateway:
+    """"ok" means textbee queued the message; the Android phone then sends it."""
+
+    def __init__(self, api_key: str, timeout: float = 15):
+        self._key = api_key
+        self._timeout = timeout
+
+    def send(self, to: str, body: str) -> SendResult:
+        try:
+            response = requests.post(
+                TEXTBEE_URL,
+                json={"recipients": [to], "message": body},
+                headers={"x-api-key": self._key},
+                timeout=self._timeout,
+            )
+        except requests.RequestException as exc:
+            return SendResult(ok=False, error=f"network error ({type(exc).__name__})")
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = None
+        payload = payload if isinstance(payload, dict) else {}
+        data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+        if response.status_code in (200, 201) and data.get("success") is not False:
+            return SendResult(ok=True, provider_id=data.get("smsBatchId"))
+        message = str(payload.get("error") or payload.get("message") or "").replace(to, "[number]")
+        return SendResult(ok=False, error=f"textbee {response.status_code}: {message}"[:300])
 
 
 class TwilioGateway:
@@ -103,9 +107,12 @@ def gateway_from_env(env: Mapping, testing: bool) -> SmsGateway:
     """Tests never send, even when a real .env is loaded."""
     if testing:
         return UnconfiguredGateway()
+    textbee_key = env.get("TEXTBEE_API_KEY", "").strip()
+    if textbee_key:
+        return TextbeeGateway(textbee_key)
     sid = env.get("TWILIO_ACCOUNT_SID", "").strip()
     token = env.get("TWILIO_AUTH_TOKEN", "").strip()
     sender = env.get("TWILIO_FROM_NUMBER", "").strip()
     if sid and token and sender:
         return TwilioGateway(sid, token, sender)
-    return DemoGateway()
+    return UnconfiguredGateway()

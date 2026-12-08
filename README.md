@@ -33,8 +33,20 @@ python3 run.py --port 8000               # choose the port
 
 | Feature | Settings | Without it |
 |---|---|---|
-| SMS alerts | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` (paid) | **free demo mode**: nothing is sent; codes and alerts show on `/alerts` ("Demo phone") and in the terminal |
+| SMS alerts | `TEXTBEE_API_KEY` (free, needs an Android phone), or the three `TWILIO_*` values (paid) | no codes or alerts are sent |
 | Google Maps | `GOOGLE_MAPS_API_KEY` (Maps JavaScript API enabled) | map uses OpenStreetMap |
+
+## Free real SMS (textbee)
+
+1. Make an account at [textbee.dev](https://textbee.dev).
+2. On an Android phone with a SIM, install the app from [textbee.dev/download](https://textbee.dev/download),
+   connect it to your account and allow SMS.
+3. In the textbee dashboard, create an API key.
+4. Put it in `.env` as `TEXTBEE_API_KEY=...`, then restart `python3 run.py`.
+
+Keep that phone on and online. The free plan allows 50 messages a day and 300 a month. Texts come from
+your own number and use your SIM's SMS allowance (a long alert counts as several SMS). Recipient numbers
+and message text pass through textbee's servers.
 
 ## Crime map and SMS alerts
 
@@ -47,10 +59,10 @@ python3 run.py --port 8000               # choose the port
   cases per lakh residents. It does not use the 2026 projection. "Recheck risk levels" on the admin
   page sends an alert when a city's level has changed.
 - The project has no historical incident records: the map starts empty until reports are added.
-- Limits: no STOP-reply handling or delivery receipts ("sent" means Twilio accepted it). A free
-  Twilio trial cannot send this app's message text, so an upgraded account is needed. To India,
-  Twilio's international route needs no DLT registration but replaces the sender with a random
-  short number; the domestic route needs DLT registration.
+- Limits: no STOP-reply handling or delivery receipts ("sent" means the SMS service accepted it).
+  A free Twilio trial cannot send this app's message text. To India, Twilio's international route
+  needs no DLT registration but replaces the sender with a random short number; the domestic route
+  needs DLT registration.
 
 ## Setup by hand
 

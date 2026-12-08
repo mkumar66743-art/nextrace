@@ -55,22 +55,9 @@
 
   {% if not svc.live %}
   <div class="alert alert-warn" role="status"><strong>SMS is not configured on this server,</strong> so no message can
-  be sent: no codes and no alerts.</div>
-  {% endif %}
-
-  {% if svc.demo %}
-  <div class="alert alert-warn" role="status"><strong>Free demo mode:</strong> no SMS is sent to any phone. What your
-  number would receive appears in the Demo phone on this page.</div>
-  {% if sub %}
-  <div class="panel">
-    <h2>Demo phone</h2>
-    {% for message in inbox %}
-    <div class="nx-sms"><span class="muted-sm">{{ message.at.strftime('%d %b, %H:%M') }}</span>{{ message.body }}</div>
-    {% else %}
-    <p class="muted-sm">No messages. They are cleared when the server restarts.</p>
-    {% endfor %}
-  </div>
-  {% endif %}
+  be sent: no codes and no alerts.
+  {% if svc.is_admin(current_user) %}To turn it on, add <code>TEXTBEE_API_KEY</code> to <code>.env</code> and
+  restart.{% endif %}</div>
   {% endif %}
 
   {% if not svc.enabled %}

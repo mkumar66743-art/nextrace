@@ -15,9 +15,6 @@
   {% if not sms_live %}
   <div class="alert alert-warn" role="status"><strong>SMS is not configured.</strong> Reports are saved and shown on the
   map, but no SMS is sent.</div>
-  {% elif sms_demo %}
-  <div class="alert alert-warn" role="status"><strong>Free demo mode:</strong> no SMS is sent to phones. Subscribers see
-  each alert in the Demo phone on their SMS alerts page, and it is printed in the server terminal.</div>
   {% endif %}
 
   <div class="panel">

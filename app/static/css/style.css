@@ -985,7 +985,3 @@ input.nx-code { max-width: 220px; letter-spacing: 0.3em; font-variant-numeric: t
 @media (max-width: 380px) {
   .nx-phone-row, .nx-latlng, .nx-filters { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* Free demo mode: on-screen stand-in for a received SMS. */
-.nx-sms { background: var(--navy-light); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; line-height: 1.55; overflow-wrap: anywhere; }
-.nx-sms .muted-sm { display: block; margin-bottom: 4px; }

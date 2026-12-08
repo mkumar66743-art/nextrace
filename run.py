@@ -49,6 +49,7 @@ GENERATED_KEYS = {
 # Filled in by you when you want the matching feature.
 OPTIONAL_KEYS = (
     "NEXTRACE_ADMIN_EMAILS",
+    "TEXTBEE_API_KEY",
     "TWILIO_ACCOUNT_SID",
     "TWILIO_AUTH_TOKEN",
     "TWILIO_FROM_NUMBER",
@@ -134,8 +135,9 @@ def ensure_env_file(admin: str | None) -> None:
         if email not in current:
             _set_env("NEXTRACE_ADMIN_EMAILS", ",".join([*current, email]))
         print(f"admin account: {email} (sign up with this email, then open /admin/reports)")
-    if not all(_get_env(n) for n in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER")):
-        print("SMS: free demo mode (messages show on the SMS alerts page and here; nothing is sent)")
+    twilio = all(_get_env(n) for n in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"))
+    if not (_get_env("TEXTBEE_API_KEY") or twilio):
+        print("SMS: off (add TEXTBEE_API_KEY to .env to send real SMS for free; steps in README)")
     if not _get_env("GOOGLE_MAPS_API_KEY"):
         print("Maps: using OpenStreetMap (add GOOGLE_MAPS_API_KEY to .env to use Google Maps)")
 

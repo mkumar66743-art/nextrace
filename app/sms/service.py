@@ -21,7 +21,7 @@ from app.city_coordinates import CITY_COORDINATES
 from app.extensions import db
 from app.models import AlertDelivery, CityRiskState, CrimeReport, OtpSend, PhoneSubscription
 from app.sms import bands, messages
-from app.sms.gateway import DemoGateway, SendResult, SmsGateway, UnconfiguredGateway
+from app.sms.gateway import SendResult, SmsGateway, UnconfiguredGateway
 from app.sms.phone import PhoneCipher, PhoneError, normalize_mobile
 
 logger = logging.getLogger("nextrace.sms")
@@ -69,10 +69,6 @@ class SmsAlerts:
     def live(self) -> bool:
         return not isinstance(self.gateway, UnconfiguredGateway)
 
-    @property
-    def demo(self) -> bool:
-        return isinstance(self.gateway, DemoGateway)
-
     def is_admin(self, user) -> bool:
         return bool(user is not None and getattr(user, "is_authenticated", False) and user.email.lower() in self.admins)
 
@@ -83,7 +79,7 @@ class SmsAlerts:
         start = datetime.combine(self._now().date(), datetime.min.time())
         return AlertDelivery.query.filter(
             AlertDelivery.subscription_id == sub.id,
-            AlertDelivery.status.in_(("sent", "demo", "pending")),
+            AlertDelivery.status.in_(("sent", "pending")),
             AlertDelivery.created_at >= start,
         ).count()
 
@@ -267,7 +263,7 @@ class SmsAlerts:
         else:
             result = self._send(phone, text)
             if result.ok:
-                values = {"status": "demo" if result.demo else "sent", "provider_id": result.provider_id}
+                values = {"status": "sent", "provider_id": result.provider_id}
             elif result.not_configured:
                 values = {"status": "not_configured", "error": result.error}
             else:

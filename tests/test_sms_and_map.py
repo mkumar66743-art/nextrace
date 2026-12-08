@@ -19,7 +19,6 @@ from app.sms.gateway import (
     FakeGateway,
     SendResult,
     TwilioGateway,
-    DemoGateway,
     UnconfiguredGateway,
     gateway_from_env,
 )
@@ -454,7 +453,7 @@ def test_testing_mode_ignores_real_twilio_settings(monkeypatch, tmp_path):
     assert isinstance(service.gateway, UnconfiguredGateway)
     assert service.live is False
     assert isinstance(gateway_from_env(env, testing=False), TwilioGateway)  # only testing blocks it
-    assert isinstance(gateway_from_env({**env, "TWILIO_AUTH_TOKEN": " "}, testing=False), DemoGateway)  # free demo
+    assert isinstance(gateway_from_env({**env, "TWILIO_AUTH_TOKEN": " "}, testing=False), UnconfiguredGateway)
 
 
 def test_invalid_phone_key_disables_sign_up_without_stopping_the_app(monkeypatch, tmp_path):

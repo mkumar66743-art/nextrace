@@ -1,7 +1,5 @@
 """Wiring for SMS alerts: configuration from the environment and the web routes."""
 
-import base64
-import hashlib
 import logging
 import os
 from datetime import datetime
@@ -14,7 +12,7 @@ from app.extensions import db
 from app.incident_types import INCIDENT_TYPES
 from app.models import AlertDelivery, CrimeReport
 from app.sms import bands
-from app.sms.gateway import DemoGateway, gateway_from_env
+from app.sms.gateway import gateway_from_env
 from app.sms.phone import PhoneCipher, PhoneError, mask
 from app.sms.service import DAILY_SMS_CAP, SEVERITIES, SmsAlerts, SmsError
 
@@ -22,7 +20,6 @@ logger = logging.getLogger("nextrace.sms")
 
 STATUS_LABEL = {
     "sent": "sent",
-    "demo": "shown in demo (not sent)",
     "failed": "failed",
     "skipped": "skipped (daily limit)",
     "not_configured": "not sent (SMS not configured)",
@@ -47,20 +44,16 @@ def _require_admin() -> None:
 
 def init_app(app, limiter, cities, google_maps_key: str) -> None:
     key = os.environ.get("NEXTRACE_PHONE_KEY", "").strip()
-    gateway = gateway_from_env(os.environ, testing=app.testing)
     cipher = None
     if key:
         try:
             cipher = PhoneCipher(key, pepper=key)
-            if isinstance(gateway, DemoGateway):
-                # A demo code is shown on screen, so it proves nothing about owning the number.
-                # A separate key keeps demo sign-ups unreadable (never texted) in real mode.
-                demo_key = base64.urlsafe_b64encode(hashlib.sha256(f"demo:{key}".encode()).digest()).decode()
-                cipher = PhoneCipher(demo_key, pepper=demo_key)
         except ValueError:
             logger.error("NEXTRACE_PHONE_KEY is not a valid Fernet key; SMS sign-up is disabled.")
     admins = {e.strip().lower() for e in os.environ.get("NEXTRACE_ADMIN_EMAILS", "").split(",") if e.strip()}
-    app.extensions["sms"] = SmsAlerts(gateway, cipher, cities, INCIDENT_TYPES, admins)
+    app.extensions["sms"] = SmsAlerts(
+        gateway_from_env(os.environ, testing=app.testing), cipher, cities, INCIDENT_TYPES, admins
+    )
 
     @app.context_processor
     def inject_admin_flag():
@@ -84,14 +77,11 @@ def init_app(app, limiter, cities, google_maps_key: str) -> None:
     def sms_alerts():
         svc = _service()
         sub = svc.subscription_for(current_user)
-        masked, history, sent_today, inbox = None, [], 0, []
+        masked, history, sent_today = None, [], 0
         if sub is not None:
             if svc.enabled:
                 try:
-                    number = svc.cipher.decrypt(sub.phone_enc)
-                    masked = mask(number)
-                    if svc.demo:
-                        inbox = svc.gateway.inbox(number)
+                    masked = mask(svc.cipher.decrypt(sub.phone_enc))
                 except Exception:
                     masked = "unreadable (the phone key changed)"
             history = (
@@ -101,7 +91,7 @@ def init_app(app, limiter, cities, google_maps_key: str) -> None:
             sent_today = svc.sends_today(sub)
         city_bands = bands.city_bands()
         return render_template(
-            "alerts.html", active_page="alerts", svc=svc, sub=sub, masked=masked, history=history, inbox=inbox,
+            "alerts.html", active_page="alerts", svc=svc, sub=sub, masked=masked, history=history,
             sent_today=sent_today, daily_cap=DAILY_SMS_CAP, cities=sorted(svc.cities),
             band=city_bands.get(sub.city) if sub else None, status_label=STATUS_LABEL,
         )
@@ -117,18 +107,14 @@ def init_app(app, limiter, cities, google_maps_key: str) -> None:
             lambda: _service().request_code(
                 current_user, number, request.form.get("city", ""), request.form.get("consent") == "on"
             ),
-            "Demo mode: your 6-digit code is in the Demo phone below." if _service().demo
-            else "We sent a 6-digit code to your phone. Enter it below.",
+            "We sent a 6-digit code to your phone. Enter it below.",
         )
 
     @app.post("/alerts/resend")
     @login_required
     @limiter.limit("3/minute")
     def sms_resend_code():
-        return attempt(
-            lambda: _service().resend_code(current_user),
-            "Demo mode: the new code is in the Demo phone below." if _service().demo else "A new code is on its way.",
-        )
+        return attempt(lambda: _service().resend_code(current_user), "A new code is on its way.")
 
     @app.post("/alerts/verify")
     @login_required
@@ -168,8 +154,7 @@ def init_app(app, limiter, cities, google_maps_key: str) -> None:
         return render_template(
             "admin_reports.html", active_page="admin", reports=reports, sent=sent, cities=sorted(svc.cities),
             crime_types=INCIDENT_TYPES, severities=SEVERITIES, city_bands=bands.city_bands(),
-            city_coords=CITY_COORDINATES, form=form or {}, sms_live=svc.live, sms_demo=svc.demo,
-            status_label=STATUS_LABEL,
+            city_coords=CITY_COORDINATES, form=form or {}, sms_live=svc.live, status_label=STATUS_LABEL,
             google_maps_key=google_maps_key,
         ), status
 
